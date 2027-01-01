@@ -224,7 +224,9 @@ SOFTWARE.
 -----------------------------------------------------------------
 
 Source: https://rating.chgk.info/build/app.d238e743.css
-Repository snapshot: themes.css; bundled derivative: popup-themes.css.
+Additional palette source: https://rating.chgk.info/build/facelift-next.7292dc4c.css
+Repository snapshots: themes.css and themes-facelift.css.
+Bundled derivative: popup-themes.css.
 
 On 2026-10-04, the TS_switcher maintainer confirmed that the Tournament Site
 administrators permitted use of these themes in TS_switcher. This is the

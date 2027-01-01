@@ -60,10 +60,25 @@
             <label class="field"><span>ТС: светлая / тёмная</span>
                 <select id="opt-ts-scheme"><option value="auto">Автоматически — как на сайте</option><option value="light">Светлая</option><option value="dark">Тёмная</option></select>
             </label>
-            <label class="field"><span>ТС: тема</span>
-                <select id="opt-ts-theme"><option value="auto">Как на сайте</option><option value="classic">Classic</option><option value="oldschool">Oldschool</option><option value="catppuccin">Catppuccin</option><option value="colorblind">Для дальтоников</option></select>
+            <label class="field theme-field"><span>Тема ТС</span>
+                <select id="opt-ts-theme" aria-describedby="ts-theme-design ts-theme-hint">
+                    <option value="auto">Как на сайте</option>
+                    <optgroup label="Новый дизайн">
+                        <option value="new-classic">Классическая</option>
+                        <option value="new-oldschool">Олдовая</option>
+                        <option value="new-catppuccin">Catppuccin</option>
+                        <option value="new-colorblind">Для дальтоников</option>
+                    </optgroup>
+                    <optgroup label="Прежний дизайн">
+                        <option value="classic">Классическая</option>
+                        <option value="oldschool">Олдовая</option>
+                        <option value="catppuccin">Catppuccin</option>
+                        <option value="colorblind">Для дальтоников</option>
+                    </optgroup>
+                </select>
+                <span class="theme-selection" aria-hidden="true"><span id="ts-theme-name"></span><span id="ts-theme-design"></span></span>
             </label>
-            <p class="hint">Все четыре темы доступны в светлом и тёмном вариантах.</p>
+            <p id="ts-theme-hint" class="hint">«Как на сайте» учитывает дизайн ТС и тему «Своя». Откройте попап на ТС со «Своей», и расширение запомнит её цвета для кнопок копирования ссылок на ТС в рейтингах.</p>
             <label class="field"><span>ТС: повышенная контрастность</span>
                 <select id="opt-ts-contrast"><option value="auto">Как на сайте</option><option value="normal">Выключена</option><option value="more">Включена</option></select>
             </label>
@@ -71,7 +86,8 @@
             <label class="field"><span>Сайты рейтингов: светлая / тёмная</span>
                 <select id="opt-rating-scheme"><option value="auto">Автоматически</option><option value="light">Светлая</option><option value="dark">Тёмная</option></select>
             </label>
-            <p class="hint">На gg автоматический режим следует теме сайта, на остальных рейтингах — браузеру / ОС. Все рейтинги используют палитру gg. Ручной выбор меняет попап и эту страницу, не затрагивая сами сайты. Эта страница использует оформление активного или последнего выбранного поддерживаемого сайта в этом окне; если таких вкладок нет — настройки ТС. Если тема ТС недоступна, автоматические настройки используют Classic и системный режим; ручной выбор сохраняется.</p>
+            <p class="hint">Все рейтинги используют палитру gg. На gg автоматический режим следует сайту, на остальных рейтингах — системной теме.</p>
+            <p class="hint">Выбор влияет только на расширение. Настройки повторяют оформление активного или последнего открытого поддерживаемого сайта в этом окне. Без такой вкладки действуют настройки ТС. Если тему определить не удалось, по умолчанию используется прежняя классическая тема в системном режиме.</p>
         </section>
 
         <p id="save-status" class="save-status" aria-live="polite"></p>

@@ -47,7 +47,7 @@ function bindLiveUpdates() {
     if (api.storage && api.storage.onChanged) {
         api.storage.onChanged.addListener(function (changes, area) {
             if (area !== 'local' && area !== 'session') return;
-            if (changes[Settings.STORAGE_KEY] || changes[Settings.FALLBACK_SESSION_KEY]) {
+            if (changes[Settings.STORAGE_KEY] || changes[Settings.FALLBACK_SESSION_KEY] || changes[Settings.OWN_COPY_KEY]) {
                 queueRefresh();
             }
         });
@@ -102,7 +102,7 @@ async function refreshPopup() {
     }
     refreshInFlight = true;
     try {
-        settings = await Settings.load();
+        settings = await Settings.load({withOwnCopy: true});
 
         const select = document.getElementById('preferred-select');
         if (select.value !== settings.preferredTsHost) {

@@ -1,4 +1,4 @@
-/* global Theme, Sites */
+/* global Theme, Sites, Settings */
 'use strict';
 const PopupTheme = (() => {
     const themeApi = typeof browser !== 'undefined' ? browser : chrome;
@@ -13,13 +13,30 @@ const PopupTheme = (() => {
         root.dataset.siteTheme = resolved.family;
         root.dataset.bsTheme = resolved.scheme;
         root.dataset.contrast = resolved.contrast;
-        // Rating pages do not provide TS preferences; use the TS settings and
-        // their normal fallback independently from the surrounding rating UI.
+        const own = resolved.group === 'ts' && settings.tsTheme === 'auto' && page?.own?.[resolved.scheme]?.[resolved.contrast];
+        if (own || root.dataset.ownTheme) {
+            for (const key of Theme.ownKeys) {
+                if (own) root.style.setProperty('--' + key, own[key]);
+                else root.style.removeProperty('--' + key);
+            }
+            if (own) root.dataset.ownTheme = 'active';
+            else delete root.dataset.ownTheme;
+        }
+        const saved = resolved.group === 'rating' && settings.tsTheme === 'auto' && settings.ownCopy;
         const copyTs = resolved.group === 'ts' ? resolved :
-            Theme.resolve(Sites.TS_HOSTS[0], settings, null, {dark: dark.matches});
+            Theme.resolve(Sites.TS_HOSTS[0], settings, saved, {dark: dark.matches});
         root.dataset.copyTsTheme = copyTs.family;
         root.dataset.copyTsScheme = copyTs.scheme;
         root.dataset.copyTsContrast = copyTs.contrast;
+        const copy = saved?.own?.[copyTs.scheme]?.[copyTs.contrast];
+        if (copy || root.dataset.ownCopy) {
+            for (const [role, key] of Object.entries(Settings.COPY_ROLES)) {
+                if (copy) root.style.setProperty('--copy-ts-' + role, copy[key]);
+                else root.style.removeProperty('--copy-ts-' + role);
+            }
+            if (copy) root.dataset.ownCopy = 'active';
+            else delete root.dataset.ownCopy;
+        }
     }
     function disconnect() {
         generation++;
@@ -37,8 +54,12 @@ const PopupTheme = (() => {
             port = connection;
             connection.onMessage.addListener(message => {
                 if (generation !== ownGeneration || port !== connection || !message || message.type !== 'theme') return;
-                page = {family: message.family, scheme: message.scheme, contrast: message.contrast};
+                const hadOwn = page?.own || settings.ownCopy;
+                page = message;
                 apply();
+                if (Sites.isTsHost(host) && !tab.incognito && (page.own || (hadOwn && page.own === null))) {
+                    Settings.rememberOwnCopy(page).catch(error => console.warn('TS copy palette:', error));
+                }
             });
             connection.onDisconnect.addListener(() => {
                 // Reading lastError also consumes the normal "no content script" error.
@@ -59,7 +80,7 @@ const PopupTheme = (() => {
         const changed = !tab || tab.id !== nextTab.id || tab.url !== nextTab.url;
         if (changed) {
             disconnect();
-            tab = {id: nextTab.id, url: nextTab.url};
+            tab = {id: nextTab.id, url: nextTab.url, incognito: nextTab.incognito};
         }
         loading = nextTab.status === 'loading';
         apply();

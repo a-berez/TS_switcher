@@ -50,7 +50,7 @@ async function rdp(port){
   check('real Firefox background initializes Settings',await client.evaluate(bg,'typeof Settings'),'object');
   await run('browser.tabs.create({url:browser.runtime.getURL("options.html")})');
   const opt=(await client.wait(m=>m.type==='target-available-form'&&m.target.url.endsWith('/options.html'))).target.consoleActor;
-  for(let i=0;i<100;i++){if(await client.evaluate(opt,'typeof Settings')==='object')break;await delay(30);}
+  for(let i=0;i<100;i++){if(await client.evaluate(opt,'typeof refreshOptions')==='function')break;await delay(30);}
   const options=expression=>client.evaluateAsync(opt,expression);
   await options('refreshOptions()');
   check('options loads bundled Noto Sans',await options(`(await document.fonts.load('400 14px "Noto Sans"','Настройки TS')).length`),1);
@@ -83,7 +83,7 @@ async function rdp(port){
   // Real theme ports between popup and top-frame content script.
   await run('browser.tabs.create({url:browser.runtime.getURL("popup.html")})');
   const popupActor=(await client.wait(m=>m.type==='target-available-form'&&m.target.url.endsWith('/popup.html'))).target.consoleActor;
-  for(let i=0;i<100;i++){if(await client.evaluate(popupActor,'typeof PopupTheme')==='object')break;await delay(30);}
+  for(let i=0;i<100;i++){if(await client.evaluate(popupActor,'typeof refreshPopup')==='function')break;await delay(30);}
   check('popup loads bundled Noto Sans',await client.evaluateAsync(popupActor,`(await document.fonts.load('400 12px "Noto Sans"','Турнирный TS')).length`),1);
   const sourceTab=await run('(await browser.tabs.query({})).find(t=>t.url.includes("/teams/46"))');
   await run(`browser.tabs.update(${sourceTab.id},{active:true})`);
@@ -101,8 +101,21 @@ async function rdp(port){
    await page.evaluate(({family,scheme})=>{document.documentElement.dataset.siteTheme=family;document.documentElement.dataset.bsTheme=scheme;},{family,scheme});
    check('popup theme '+family+'/'+scheme,await themeState([family,scheme,'normal']),[family,scheme,'normal']);
   }
+  await page.evaluate(()=>document.documentElement.classList.add('facelift'));
+  check('new TS design detected',await themeState(['new-colorblind','dark','normal']),['new-colorblind','dark','normal']);
+  await page.evaluate(()=>{
+   document.documentElement.dataset.ownTheme=JSON.stringify({dark:{page:'#233345',paper:'#172839',ink:'#fefefe',muted:'#bdbdbd',link:'#84ccff',good:'#00ff00',bad:'#ff6666',warn:'#ffcc44'}});
+   const style=document.createElement('style');style.id='fl-theme';
+   style.textContent=':root:root:root:root[data-bs-theme="dark"]{--bg-strong:#445566}';
+   document.head.append(style);
+  });
+  for(let i=0;i<100;i++){if(await client.evaluate(popupActor,'document.documentElement.hasAttribute("data-own-theme")'))break;await delay(30);}
+  check('own palette on new design',await client.evaluate(popupActor,'getComputedStyle(document.body).backgroundColor'),'rgb(35, 51, 69)');
+  check('own palette uses TS shades',await client.evaluate(popupActor,'getComputedStyle(document.querySelector(".header")).backgroundColor'),'rgb(68, 85, 102)');
   await options('Settings.save({tsColorScheme:"light",tsTheme:"oldschool",tsContrast:"more"})');
   check('popup applies independent manual settings',await themeState(['oldschool','light','more']),['oldschool','light','more']);
+  await options('refreshOptions()');
+  check('theme group only in the collapsed label',await client.evaluate(opt,'document.querySelector("#opt-ts-theme").selectedOptions[0].text+"|"+document.querySelector(".theme-selection").innerText'),'Олдовая|Олдовая (прежний дизайн)');
   check('options shares manual contrast',await client.evaluate(opt,'getComputedStyle(document.body).backgroundColor'),'rgb(246, 248, 250)');
   check('contrast CSS actually overrides family',await client.evaluate(popupActor,'getComputedStyle(document.body).backgroundColor'),'rgb(246, 248, 250)');
   await options('Settings.save({tsContrast:"auto"})');
@@ -118,6 +131,10 @@ async function rdp(port){
   await navigate('https://rating.chgk.gg/b/team/42/');
   await client.evaluateAsync(popupActor,'refreshPopup()');
   check('gg follows page dark mode',await themeState(['rating','dark','normal']),['rating','dark','normal']);
+  await options('Settings.save({tsColorScheme:"auto",tsTheme:"auto"})');
+  for(let i=0;i<100;i++){if(await client.evaluate(popupActor,'document.documentElement.hasAttribute("data-own-copy")'))break;await delay(30);}
+  check('gg remembers own TS copy colors',await client.evaluate(popupActor,'getComputedStyle(document.querySelector(".copy-btn-ts")).backgroundColor'),'rgb(68, 85, 102)');
+  check('gg TS switches keep rating colors',await client.evaluate(popupActor,'getComputedStyle(document.querySelector("#switch-ts-buttons button")).backgroundColor'),'rgb(31, 41, 55)');
   // Firefox Playwright can create the source page in another browser window.
   const optionsTab=await options('browser.tabs.getCurrent()');
   if(optionsTab.windowId!==sourceTab.windowId) await run(`browser.tabs.move(${optionsTab.id},{windowId:${sourceTab.windowId},index:-1})`);

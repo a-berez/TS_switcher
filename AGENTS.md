@@ -28,6 +28,7 @@ User-facing conversation: русский.
 - Записи `Settings` проходят через единую очередь background (`initializeBackground`); UI отправляет частичные изменения runtime-сообщением. Прямые записи общего объекта из UI возвращают гонки.
 - Кнопки switch/copy только при точном соответствии path (`Sites.hasExactPath`): главная, player/tournament/team, либо TS↔TS / A2↔A2 (общий path). Иначе кнопок «на главную за неимением соответствия» нет.
 - Между Турнирным сайтом и Рейтингом конвертируются главная и страницы игрока / турнира / команды; на TS при копировании/переключении сохраняются подпути и query; на рейтинги — канонический path без хвоста и параметров; между `.gg`, `.fun`, `chgk.quest`, `elo-chgk.uk` и `a2.pecheny.me|kz|ru` — через канонический тип страницы в `sites.js`.
+- Тема ТС выбирается одним `tsTheme`. Старые значения сохраняют прежний дизайн, `new-*` задаёт новый. В auto класс `facelift` и `data-own-theme` определяют новый дизайн и тему «Своя». Для копирования ссылок ТС на рейтингах палитра «Своей» хранится отдельно в `storage.local.tsSwitcherOwnCopy`. Записи идут через очередь Settings по изменению, приватные вкладки не меняют палитру. Обновлять `themes.css` и `themes-facelift.css` независимо, затем запускать генератор.
 - Preferred A2: отдельный `preferredA2Host` в options (off / a2.pecheny.me|kz|ru); DNR / webRequest сохраняет любой путь внутри A2. Явный клик обходит перехват через общий ts_switcher_direct. TS login grace ограничен TS-доменами, включая восстановленные session rules.
 - Preferred TS: DNR (Chromium) / webRequest (Firefox). `/login` и `/logout` на зеркалах не перехватываются preferred-правилами. Обход осознанного перехода из попапа: `?ts_switcher_direct=1` (DNR allow / webRequest skip), не tab-wide bypass.
 - Увод сайта на `rating.chgk.info/login` переписывается: при preferred — на preferred; при preferred=off — на последний TS-хост вкладки (не info). Обход: `?ts_switcher_direct=1` (ссылки «Войти» в options).
@@ -40,7 +41,7 @@ User-facing conversation: русский.
 ## Verify
 
 - Быстрые проверки: `python tools/generate-themes.py --check`, `node tests/audit-themes.cjs`, `node tests/audit-ui.cjs`, `node tests/audit-background.cjs`, `python tests/audit-build.py`.
-- Настоящие браузеры и зависимости: `tests/README.md`. Ручная проверка: Chromium загрузить `src`; Firefox собрать `python build.py` и установить ZIP временно. Сценарии: 11 хостов, отдельный preferred A2, preferred `.ru`, вход/выход, fallback, options.
+- Настоящие браузеры и зависимости: `tests/README.md`. Ручная проверка: Chromium загрузить `src`; Firefox собрать `python build.py` и установить ZIP временно. Сценарии: 11 хостов, обе версии дизайна ТС и «Своя», отдельный preferred A2, preferred `.ru`, вход/выход, fallback, options.
 
 ## Secrets and privacy
 

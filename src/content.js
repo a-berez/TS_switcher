@@ -43,9 +43,12 @@
             media.removeEventListener('change', send);
         }
         port.onDisconnect.addListener(cleanup);
-        if (Sites.isTsHost(host)) observer.observe(document.documentElement, {
-            attributes: true, attributeFilter: ['data-site-theme', 'data-bs-theme', 'data-theme-pref', 'data-contrast']
-        });
+        if (Sites.isTsHost(host)) {
+            if (document.head) observer.observe(document.head, {childList: true});
+            observer.observe(document.documentElement, {
+                attributes: true, attributeFilter: ['class', 'data-site-theme', 'data-bs-theme', 'data-theme-pref', 'data-contrast', 'data-own-theme']
+            });
+        }
         media.addEventListener('change', send);
         send();
     });

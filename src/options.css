@@ -49,6 +49,22 @@ h2 {
     font-size: 14px;
 }
 
+/* Keep the native menu and arrow. Only the closed field needs the group name. */
+.theme-field { display: grid; grid-template-columns: minmax(0, 1fr); }
+.theme-field select, .theme-selection { grid-area: 2 / 1; min-width: 0; }
+.theme-selection {
+    z-index: 1;
+    pointer-events: none;
+    margin: 3px 24px 3px 4px;
+    padding-left: 9px;
+    background: var(--bg-input);
+    align-content: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.theme-selection:has(#ts-theme-design:empty) { display: none; }
+
 .checkbox-field {
     display: flex;
     align-items: flex-start;
@@ -122,6 +138,7 @@ a:focus-visible, input:focus-visible, select:focus-visible {
 :root[data-contrast=more] .card,
 :root[data-contrast=more] select { border: 2px solid var(--text); }
 @media (forced-colors: active) {
+    .theme-selection { background: Field; color: FieldText; }
     .card, select { border: 1px solid CanvasText; }
     a:focus-visible, input:focus-visible, select:focus-visible { outline-color: Highlight; }
 }

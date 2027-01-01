@@ -25,7 +25,7 @@ for(const host of ['rating.chgk.fun','chgk.quest','elo-chgk.uk','a2.pecheny.me']
  check(Theme.resolve(host,{...defaults,ratingColorScheme:'light'},null,{dark:true}).scheme,'light');
 }
 const attrs={'data-theme-pref':'dark'};
-const el={getAttribute:key=>attrs[key]||null};
+const el={getAttribute:key=>attrs[key]||null,classList:{contains:key=>attrs.class===key}};
 check(Theme.readPage(ts,el,false).scheme,'dark');attrs['data-bs-theme']='light';
 check(Theme.readPage(ts,el,true).scheme,'light');
 for(const value of ['high','normal','more','unknown',null]){
@@ -50,6 +50,15 @@ popup.update({id:2,url:'https://'+ts+'/',status:'complete'},defaults);check(port
 ports[2].onDisconnect.close();check(data.siteTheme,'classic');media.matches=true;media.changed();check(data.bsTheme,'dark');
 popup.update({id:3,url:'https://chgk.quest/'},defaults);check(data.themeGroup,'rating');check(ports.length,3);
 popup.clear();check(data.themeGroup,'other');
+let remembered=0;
+c.Settings={rememberOwnCopy:async()=>{remembered++;}};
+popup.update({id:4,url:'https://'+ts+'/',incognito:true},defaults);
+ports.at(-1).onMessage.receive({type:'theme',own:{light:{}}});
+check(remembered,0);
+popup.update({id:5,url:'https://'+ts+'/'},defaults);
+ports.at(-1).onMessage.receive({type:'theme',own:{light:{}}});
+check(remembered,1);
+popup.clear();
 // Content observer lives only as long as its consumer and preserves bypass state.
 const listeners=[],sent=[];let observing=false,mediaListeners=0,changed,observedAttributes;
 const pageWindow={location:{hostname:ts,href:'https://'+ts+'/?ts_switcher_direct=1#x'},history:{state:{x:1},replaceState(state,title,url){this.url=url;this.state=state;}},matchMedia:()=>({matches:false,addEventListener(){mediaListeners++;},removeEventListener(){mediaListeners--;}})};
@@ -62,5 +71,24 @@ listeners[0](connection);check(observing,true);check(mediaListeners,1);check(sen
 changed();check(sent.length,1);attrs['data-bs-theme']='dark';changed();check(sent.length,2);
 check(observedAttributes.includes('data-contrast'),true);
 attrs['data-contrast']='high';changed();check(sent.at(-1).contrast,'more');
-connection.onDisconnect.close();check(observing,false);check(mediaListeners,0);changed();check(sent.length,3);
+check(observedAttributes.includes('class')&&observedAttributes.includes('data-own-theme'),true);
+attrs.class='facelift';changed();check(sent.at(-1).family,'new-classic');
+for (const name of Theme.families) {
+ attrs['data-site-theme']=name;
+ const page=Theme.readPage(ts,el,false);
+ check(Theme.resolve(ts,defaults,page,{dark:false}).family,'new-'+name);
+ check(Theme.resolve(ts,{...defaults,tsTheme:name},page,{dark:false}).family,name);
+ check(Theme.resolve(ts,{...defaults,tsTheme:'new-'+name},null,{dark:false}).family,'new-'+name);
+}
+const own={page:'#112233',ink:'#dddddd',paper:'#221133',muted:'#aaaaaa',link:'#9999ff',bad:'#ffbbbb',good:'#bbffbb',warn:'#ffddbb'};
+attrs['data-own-theme']=JSON.stringify({dark:{...own,extra:'ignored'}});changed();
+check(sent.at(-1).own.dark.normal['bg-page'],own.page);
+check('extra' in sent.at(-1).own.dark.normal,false);
+for(const raw of ['{','null','x'.repeat(2049),JSON.stringify({dark:{...own,link:'url(https://example.org)'}}),JSON.stringify({dark:{...own,page:['#ffffff']}})]){
+ attrs['data-own-theme']=raw;
+ check(!!Theme.readPage(ts,el,false).own?.dark,false);
+}
+attrs.class='';changed();check(sent.at(-1).family,'colorblind');check(sent.at(-1).own,null);
+const sentCount=sent.length;
+connection.onDisconnect.close();check(observing,false);check(mediaListeners,0);changed();check(sent.length,sentCount);
 console.log(`${checks} theme policy/lifecycle expectations passed`);

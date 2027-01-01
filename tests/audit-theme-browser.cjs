@@ -12,7 +12,10 @@ const root=path.resolve(__dirname,'..');
  await worker.evaluate(()=>bootstrap());
  await c.route('https://**/*',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><html data-site-theme="classic" data-bs-theme="light"><body>Theme fixture</body></html>'}));
  const reference=await c.newPage();
- await reference.setContent('<!doctype html><html><head><style>'+fs.readFileSync(path.join(root,'themes.css'),'utf8')+'</style></head><body></body></html>');
+ const builtins=['classic','oldschool','colorblind','catppuccin'];
+ const families=[...builtins.map(f=>'new-'+f),...builtins];
+ const modern=fs.readFileSync(path.join(root,'themes-facelift.css'),'utf8').replaceAll('data-site-theme=','data-site-theme=new-');
+ await reference.setContent('<!doctype html><html><head><style>'+fs.readFileSync(path.join(root,'themes.css'),'utf8')+modern+'</style></head><body></body></html>');
  async function palette(page,family,scheme,contrast){
   return page.evaluate(({family,scheme,contrast})=>{
    if(family){Object.assign(document.documentElement.dataset,{siteTheme:family,bsTheme:scheme,contrast:contrast==='more'?'high':'normal'});}
@@ -27,13 +30,19 @@ const root=path.resolve(__dirname,'..');
  async function state(group,family,scheme,contrast='normal'){
   await popup.waitForFunction(w=>{const d=document.documentElement.dataset;return d.themeGroup===w[0]&&d.siteTheme===w[1]&&d.bsTheme===w[2]&&d.contrast===w[3];},[group,family,scheme,contrast]);checks++;
  }
- async function save(settings){await worker.evaluate(s=>Settings.save(s),settings);await popup.evaluate(()=>refreshPopup());}
+ async function save(settings){
+  await worker.evaluate(s=>Settings.save(s),settings);
+  await popup.waitForFunction(patch=>!refreshInFlight&&Object.keys(patch).every(k=>settings[k]===patch[k]),settings);
+ }
  async function screenshot(label){shots.push({label,data:(await popup.screenshot({fullPage:true})).toString('base64')});}
  await state('ts','classic','light');
  assert.equal(await popup.evaluate(async()=>{const faces=await document.fonts.load('400 12px "Noto Sans"','Турнирный TS');return faces.length===1&&faces[0].status==='loaded'&&['body','.switch-btn','.toolbar-select'].every(s=>getComputedStyle(document.querySelector(s)).fontFamily.includes('Noto Sans'));}),true);checks++;
  await popup.evaluate(()=>window.originalButton=document.querySelector('.switch-btn'));
- for(const family of ['classic','oldschool','colorblind','catppuccin'])for(const scheme of ['light','dark'])for(const contrast of ['more','normal']){
-  await source.evaluate(({family,scheme,contrast})=>{Object.assign(document.documentElement.dataset,{siteTheme:family,bsTheme:scheme,contrast:contrast==='more'?'high':'normal'});},{family,scheme,contrast});
+ for(const family of families)for(const scheme of ['light','dark'])for(const contrast of ['more','normal']){
+  await source.evaluate(({family,scheme,contrast})=>{
+   document.documentElement.classList.toggle('facelift',family.startsWith('new-'));
+   Object.assign(document.documentElement.dataset,{siteTheme:family.replace('new-',''),bsTheme:scheme,contrast:contrast==='more'?'high':'normal'});
+  },{family,scheme,contrast});
   await state('ts',family,scheme,contrast);
   assert.deepEqual(await palette(popup),await palette(reference,family,scheme,contrast));checks++;
   assert.equal(await popup.evaluate(()=>window.originalButton===document.querySelector('.switch-btn')),true);checks++;
@@ -47,10 +56,51 @@ const root=path.resolve(__dirname,'..');
   for(const pair of pairs){const a=lum(pair.fg),b=lum(pair.bg),ratio=(Math.max(a,b)+.05)/(Math.min(a,b)+.05);assert.ok(ratio>=4.5,`${family}/${scheme} ${pair.sel}: ${ratio}`);checks++;}
   await screenshot(family+' '+scheme+' '+contrast);
  }
+ const custom={page:'#233345',paper:'#172839',ink:'#fefefe',muted:'#bdbdbd',link:'#84ccff',good:'#00ff00',bad:'#ff6666',warn:'#ffcc44'};
+ const own={dark:custom,light:{...custom,page:'#fafafa',paper:'#ffffff',ink:'#112233',link:'#004488',muted:'#555555'}};
+ await source.evaluate(own=>{document.documentElement.classList.add('facelift');document.documentElement.dataset.ownTheme=JSON.stringify(own);},own);
+ const ownBg=(p,rgb)=>p.waitForFunction(rgb=>getComputedStyle(document.body).backgroundColor===rgb,rgb);
+ await ownBg(popup,'rgb(35, 51, 69)');
+ await source.evaluate(()=>{
+  const style=document.createElement('style');style.id='fl-theme';
+  style.textContent=':root:root:root:root[data-bs-theme="dark"]{--bg-page:#233345;--bg-strong:#445566;--text:url(https://example.org)}'+
+   ':root:root:root:root[data-contrast="high"][data-bs-theme="dark"]{--bg-page:#101010;--bg-strong:#112233}'+
+   ':root:root:root:root,:root:root:root:root[data-bs-theme="light"]{--bg-page:#fafafa;--bg-strong:#dddddd}';
+  document.head.append(style);
+ });
+ const header=rgb=>popup.waitForFunction(rgb=>getComputedStyle(document.querySelector('.header')).backgroundColor===rgb,rgb);
+ await header('rgb(68, 85, 102)');
+ assert.equal(await popup.evaluate(()=>getComputedStyle(document.body).color),'rgb(254, 254, 254)');checks++;
+ await save({tsContrast:'more'});await header('rgb(17, 34, 51)');await ownBg(popup,'rgb(16, 16, 16)');
+ await save({tsColorScheme:'light',tsContrast:'auto'});await ownBg(popup,'rgb(250, 250, 250)');await header('rgb(221, 221, 221)');
+ await source.evaluate(()=>document.documentElement.dataset.ownTheme='invalid');
+ await popup.waitForFunction(()=>!document.documentElement.dataset.ownTheme);
+ assert.equal(await popup.evaluate(()=>document.documentElement.style.getPropertyValue('--text')),'');checks++;
+ // A fresh popup on a rating site uses the saved TS colors only for copy buttons.
+ await popup.waitForFunction(()=>settings.ownCopy?.own.dark.normal['bg-strong']==='#445566');
+ const ratingTab=await c.newPage();await ratingTab.goto('https://chgk.quest/team/42');
+ await ratingTab.bringToFront();await popup.reload();
+ await state('rating','rating','light');
+ await popup.waitForFunction(()=>!refreshInFlight&&document.querySelector('.copy-btn-ts'));
+ const copyBg=()=>popup.locator('.copy-btn-ts').first().evaluate(b=>getComputedStyle(b).backgroundColor);
+ assert.equal(await copyBg(),'rgb(221, 221, 221)');checks++;
+ await save({tsColorScheme:'auto'});
+ assert.equal(await copyBg(),'rgb(68, 85, 102)');checks++;
+ assert.deepEqual(await popup.evaluate(()=>['body','#switch-ts-buttons button','.copy-btn-rating'].map(s=>getComputedStyle(document.querySelector(s)).backgroundColor)),['rgb(255, 255, 255)','rgb(229, 231, 235)','rgb(219, 234, 254)']);checks++;
+ await save({tsContrast:'more'});assert.equal(await copyBg(),'rgb(17, 34, 51)');checks++;
+ await save({tsTheme:'classic',tsColorScheme:'light',tsContrast:'auto'});
+ assert.equal(await copyBg(),'rgb(193, 178, 131)');checks++;
+ await save({tsTheme:'auto'});assert.equal(await copyBg(),'rgb(221, 221, 221)');checks++;
+ await source.bringToFront();await ratingTab.close();
+ await source.evaluate(own=>document.documentElement.dataset.ownTheme=JSON.stringify(own),own);
+ await ownBg(popup,'rgb(250, 250, 250)');
  await save({tsTheme:'oldschool',tsColorScheme:'light',tsContrast:'more'});await state('ts','oldschool','light','more');assert.equal(await popup.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(246, 248, 250)');checks++;await screenshot('Контраст — светлый');
  await save({tsColorScheme:'dark'});await state('ts','oldschool','dark','more');assert.equal(await popup.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(13, 15, 18)');checks++;await screenshot('Контраст — тёмный');
+ await source.evaluate(()=>{document.documentElement.classList.remove('facelift');delete document.documentElement.dataset.ownTheme;});
  await save({tsTheme:'auto',tsColorScheme:'auto',tsContrast:'auto'});
  await popup.emulateMedia({contrast:'more'});await state('ts','catppuccin','dark','normal');
+ await popup.waitForFunction(()=>!settings.ownCopy);
+ assert.equal(await worker.evaluate(async()=>Settings.OWN_COPY_KEY in await chrome.storage.local.get(Settings.OWN_COPY_KEY)),false);checks++;
  // gg must follow the source tab even if popup media is different.
  await source.emulateMedia({colorScheme:'dark'});await popup.emulateMedia({colorScheme:'light'});
  await source.goto('https://rating.chgk.gg/b/team/42/');await popup.evaluate(()=>refreshPopup());await state('rating','rating','dark');
@@ -62,7 +112,7 @@ const root=path.resolve(__dirname,'..');
   const actual=await popup.evaluate(()=>({copy:getComputedStyle(document.querySelector('.copy-btn-ts')).backgroundColor,body:getComputedStyle(document.body).backgroundColor,border:getComputedStyle(document.querySelector('.copy-btn-ts')).borderTopColor}));
   assert.deepEqual(actual,{copy:tsCopyColors[family][scheme],body:'rgb(17, 24, 39)',border:tsCopyBorders[family][scheme]});checks++;
  }
- for(const family of Object.keys(tsCopyColors))for(const scheme of ['light','dark'])for(const contrast of ['normal','more']){
+ for(const family of [...builtins.map(f=>'new-'+f),...Object.keys(tsCopyColors)])for(const scheme of ['light','dark'])for(const contrast of ['normal','more']){
   await save({tsTheme:family,tsColorScheme:scheme,tsContrast:contrast});
   const expected=await palette(reference,family,scheme,contrast);
   const actual=await popup.evaluate(()=>{const s=getComputedStyle(document.documentElement);return ['bg','border'].map(k=>s.getPropertyValue('--copy-ts-'+k).trim());});
@@ -86,11 +136,21 @@ const root=path.resolve(__dirname,'..');
  await second.goto('about:blank');await popup.evaluate(()=>refreshPopup());await popup.waitForFunction(()=>document.documentElement.dataset.themeGroup==='other');checks++;
  // Actual options controls persist all four fields through the background.
  const options=await c.newPage();await options.goto(base+'/options.html');
+ const picker=options.locator('#opt-ts-theme'),selection=options.locator('.theme-selection');
+ const names=['Классическая','Олдовая','Catppuccin','Для дальтоников'];
+ assert.deepEqual(await picker.locator('optgroup option').allTextContents(),[...names,...names]);checks++;
+ await picker.focus();await picker.press('ArrowDown');
+ await options.waitForFunction(()=>Settings.load().then(s=>s.tsTheme==='new-classic'));
+ assert.equal(await selection.innerText(),'Классическая (новый дизайн)');checks++;
+ await options.reload();
+ await selection.waitFor();
+ assert.equal(await selection.innerText(),'Классическая (новый дизайн)');checks++;
  assert.equal(await options.evaluate(async()=>{const faces=await document.fonts.load('700 14px "Noto Sans"','Настройки TS');return faces.length===1&&faces[0].status==='loaded'&&['body','select'].every(s=>getComputedStyle(document.querySelector(s)).fontFamily.includes('Noto Sans'));}),true);checks++;
  for(const [id,key,value] of [['opt-ts-scheme','tsColorScheme','light'],['opt-ts-theme','tsTheme','catppuccin'],['opt-ts-contrast','tsContrast','more'],['opt-rating-scheme','ratingColorScheme','dark']]){
   await options.selectOption('#'+id,value);await options.waitForFunction(({key,value})=>Settings.load().then(s=>s[key]===value),{key,value});checks++;
  }
  assert.equal(await options.locator('option[value=colorblind]').evaluate(el=>el.disabled),false);checks++;
+ assert.equal(await selection.innerText(),'Catppuccin (прежний дизайн)');checks++;
  async function optionsState(group,family,scheme,contrast='normal'){
   await options.waitForFunction(w=>{const d=document.documentElement.dataset;return d.themeGroup===w[0]&&d.siteTheme===w[1]&&d.bsTheme===w[2]&&d.contrast===w[3];},[group,family,scheme,contrast]);checks++;
  }
@@ -101,7 +161,7 @@ const root=path.resolve(__dirname,'..');
  assert.equal(await options.evaluate(()=>getComputedStyle(document.querySelector('.card')).backgroundColor),'rgb(255, 255, 255)');checks++;
  await options.bringToFront();
  await options.selectOption('#opt-ts-contrast','normal');
- for(const family of ['classic','oldschool','colorblind','catppuccin'])for(const scheme of ['light','dark'])for(const contrast of ['more','normal']){
+ for(const family of families)for(const scheme of ['light','dark'])for(const contrast of ['more','normal']){
   await options.selectOption('#opt-ts-contrast',contrast);
   await options.selectOption('#opt-ts-theme',family);await options.selectOption('#opt-ts-scheme',scheme);
   await optionsState('ts',family,scheme,contrast);
@@ -114,6 +174,7 @@ const root=path.resolve(__dirname,'..');
  await worker.evaluate(()=>Settings.save({tsTheme:'auto',tsColorScheme:'auto',tsContrast:'auto'}));
  await second.evaluate(()=>{document.documentElement.dataset.siteTheme='oldschool';document.documentElement.dataset.bsTheme='dark';});
  await optionsState('ts','oldschool','dark');
+ assert.equal(await selection.isVisible(),false);checks++;
  await second.evaluate(()=>{document.documentElement.dataset.siteTheme='catppuccin';document.documentElement.dataset.bsTheme='light';});
  await optionsState('ts','catppuccin','light');
  await second.evaluate(()=>document.documentElement.dataset.contrast='high');
@@ -121,6 +182,9 @@ const root=path.resolve(__dirname,'..');
  await options.selectOption('#opt-ts-contrast','normal');await optionsState('ts','catppuccin','light');
  await options.selectOption('#opt-ts-contrast','auto');await optionsState('ts','catppuccin','light','more');
  await second.evaluate(()=>delete document.documentElement.dataset.contrast);await optionsState('ts','catppuccin','light');
+ await second.evaluate(own=>{document.documentElement.classList.add('facelift');document.documentElement.dataset.ownTheme=JSON.stringify(own);},own);
+ await ownBg(options,'rgb(250, 250, 250)');
+ assert.equal(await options.evaluate(()=>getComputedStyle(document.querySelector('.card')).backgroundColor),'rgb(255, 255, 255)');checks++;
  await source.close();await second.close();await options.emulateMedia({colorScheme:'dark'});
  await optionsState('ts','classic','dark');
  await options.selectOption('#opt-ts-theme','catppuccin');await optionsState('ts','catppuccin','dark');

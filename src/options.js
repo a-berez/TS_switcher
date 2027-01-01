@@ -9,28 +9,37 @@ let pendingSaves = 0;
 document.addEventListener('DOMContentLoaded', async function () {
     buildPreferredSelect('opt-preferred', Sites.TS_HOSTS);
     buildPreferredSelect('opt-preferred-a2', Sites.A2_HOSTS);
+    document.getElementById('opt-ts-theme').addEventListener('input', updateThemeLabel);
     Object.keys(themeFields).forEach(id => document.getElementById(id).addEventListener('change', saveFromForm));
     buildHostsTable(Settings.getDefaults());
     document.getElementById('opt-preferred').addEventListener('change', saveFromForm);
     document.getElementById('opt-preferred-a2').addEventListener('change', saveFromForm);
     document.getElementById('opt-fallback').addEventListener('change', saveFromForm);
     optionsApi.storage.onChanged.addListener(function (changes, area) {
-        if (area === 'local' && changes[Settings.STORAGE_KEY]) {
+        if (area === 'local' && (changes[Settings.STORAGE_KEY] || changes[Settings.OWN_COPY_KEY])) {
             refreshOptions().catch(function (error) { showStatus(error.message, true); });
         }
     });
     await refreshOptions();
 });
 
+function updateThemeLabel() {
+    const option = document.getElementById('opt-ts-theme').selectedOptions[0];
+    const design = option?.parentElement.label;
+    document.getElementById('ts-theme-name').textContent = option?.text || '';
+    document.getElementById('ts-theme-design').textContent = design ? ' (' + design.toLowerCase() + ')' : '';
+}
+
 async function refreshOptions() {
     const version = ++refreshVersion;
     // Keep the user's current controls while their writes are in flight. The
     // last completed write reloads every field, including external changes.
     if (pendingSaves) return;
-    const settings = await Settings.load();
+    const settings = await Settings.load({withOwnCopy: true});
     if (version !== refreshVersion || pendingSaves) return;
     OptionsTheme.update(settings);
     Object.entries(themeFields).forEach(([id, key]) => { document.getElementById(id).value = settings[key]; });
+    updateThemeLabel();
     document.getElementById('opt-preferred').value = settings.preferredTsHost;
     document.getElementById('opt-preferred-a2').value = settings.preferredA2Host;
     document.getElementById('opt-fallback').checked = settings.fallbackOnError;

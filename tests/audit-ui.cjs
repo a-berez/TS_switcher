@@ -6,7 +6,7 @@ class Element {
   constructor(tag='div') {
     this.tag=tag; this.children=[]; this.events={}; this.dataset={}; this.value=''; this.checked=false;
     const c=new Set(); this.classList={add:x=>c.add(x),remove:x=>c.delete(x),toggle:(x,f)=>f?c.add(x):c.delete(x)};
-    this.style={setProperty(){}};
+    this.style={setProperty(){}}; this.selectedOptions=[];
   }
   set innerHTML(v) {this.children=[];}
   appendChild(c) {this.children.push(c);return c;}
@@ -17,7 +17,8 @@ function storageBus() {
   const data={}, changed=[], messages=[];
   const bus={data,changed,messages,failNextSet:false};
   bus.storage={
-    async get(k){return clone({[k]:data[k]});},
+    async get(k){return clone(Object.fromEntries([].concat(k).map(key=>[key,data[key]])));},
+    async remove(k){delete data[k];},
     async set(v){
       if(bus.failNextSet){bus.failNextSet=false;throw new Error('Storage unavailable');}
       const changes={};
@@ -178,6 +179,22 @@ function environment(files=[],shared) {
   const shared=storageBus(), background=environment([],shared);
   background.run('Settings.initializeBackground()');
   const options=environment(['options.js'],shared), popupWriter=environment([],shared);
+  const uiSettings=popupWriter.run('Settings');
+  let paletteWrites=0;
+  shared.changed.push(changes=>{if(changes[uiSettings.OWN_COPY_KEY])paletteWrites++;});
+  const colors=Object.fromEntries(Object.values(uiSettings.COPY_ROLES).map(k=>[k,'#123abc']));
+  const custom={scheme:'light',contrast:'normal',own:{light:{normal:{...colors,extra:'ignored'},more:colors}},url:'ignored'};
+  await Promise.all([uiSettings.rememberOwnCopy(custom),options.run('Settings').rememberOwnCopy(custom)]);
+  check(paletteWrites,1);
+  check(clone(shared.data[uiSettings.OWN_COPY_KEY]),{scheme:'light',contrast:'normal',own:{light:{normal:colors,more:colors}}});
+  check('tsSwitcherSettings' in shared.data,false);
+  const malformed=clone(custom);malformed.own.light.normal.link='url(https://example.org)';
+  await uiSettings.rememberOwnCopy(malformed);check(paletteWrites,1);
+  shared.data[uiSettings.OWN_COPY_KEY]=malformed;
+  check((await uiSettings.load({withOwnCopy:true})).ownCopy,null);
+  await uiSettings.rememberOwnCopy(custom);
+  await uiSettings.rememberOwnCopy({own:null});
+  check(uiSettings.OWN_COPY_KEY in shared.data,false);
   await options.domEvents.DOMContentLoaded();
   await popupWriter.run('Settings.setPreferredTsHost("rating.pecheny.ru")');
   await options.run('refreshOptions()');

@@ -3,6 +3,11 @@
 
 const Settings = (function () {
     const STORAGE_KEY = 'tsSwitcherSettings';
+    const OWN_COPY_KEY = 'tsSwitcherOwnCopy';
+    const COPY_ROLES = {
+        bg: 'bg-strong', text: 'text-strong', border: 'border-strong',
+        'hover-bg': 'bg-surface-alt', 'hover-text': 'text', focus: 'link'
+    };
     const FALLBACK_SESSION_KEY = 'loadFallbacks';
     const FALLBACK_TTL_MS = 5 * 60 * 1000;
     const WRITE_MESSAGE = 'TS_SWITCHER_SETTINGS_WRITE';
@@ -28,6 +33,7 @@ const Settings = (function () {
     function enqueueWrite(operation, payload) {
         const result = writes.then(function () {
             if (operation === 'save') return saveLocal(payload);
+            if (operation === 'ownCopy') return saveOwnCopyLocal(payload);
             if (operation === 'setFallback') return setFallbackLocal(payload.tabId, payload.data);
             if (operation === 'clearFallback') return clearFallbackLocal(payload.tabId, payload.expectedTs);
             throw new Error('Unknown settings operation');
@@ -85,7 +91,8 @@ const Settings = (function () {
         }
         const themeValues = {
             tsColorScheme: ['auto', 'light', 'dark'],
-            tsTheme: ['auto', 'classic', 'oldschool', 'catppuccin', 'colorblind'],
+            tsTheme: ['auto', 'classic', 'oldschool', 'catppuccin', 'colorblind',
+                'new-classic', 'new-oldschool', 'new-catppuccin', 'new-colorblind'],
             tsContrast: ['auto', 'normal', 'more'],
             ratingColorScheme: ['auto', 'light', 'dark']
         };
@@ -100,10 +107,46 @@ const Settings = (function () {
         return chrome;
     }
 
-    async function load() {
-        const api = getApi();
-        const result = await api.storage.local.get(STORAGE_KEY);
-        return mergeDefaults(result[STORAGE_KEY]);
+    // Keep only the six button colors per variant, including on reads from disk.
+    function ownCopyTheme(source) {
+        if (!['light', 'dark'].includes(source?.scheme) || !['normal', 'more'].includes(source.contrast)) return null;
+        const own = {};
+        for (const scheme of ['light', 'dark']) {
+            if (!source.own?.[scheme]) continue;
+            own[scheme] = {};
+            for (const contrast of ['normal', 'more']) {
+                const colors = source.own[scheme][contrast];
+                const variant = {};
+                for (const key of Object.values(COPY_ROLES)) {
+                    if (typeof colors?.[key] !== 'string' || !/^#(?:[\da-f]{3}){1,2}$/i.test(colors[key])) return null;
+                    variant[key] = colors[key];
+                }
+                own[scheme][contrast] = variant;
+            }
+        }
+        return own[source.scheme] ? {scheme: source.scheme, contrast: source.contrast, own} : null;
+    }
+
+    async function load({withOwnCopy = false} = {}) {
+        const result = await getApi().storage.local.get(withOwnCopy ? [STORAGE_KEY, OWN_COPY_KEY] : STORAGE_KEY);
+        const settings = mergeDefaults(result[STORAGE_KEY]);
+        if (withOwnCopy) settings.ownCopy = ownCopyTheme(result[OWN_COPY_KEY]);
+        return settings;
+    }
+
+    async function saveOwnCopyLocal(payload) {
+        const storage = getApi().storage.local;
+        const next = ownCopyTheme(payload);
+        if (payload !== null && !next) return;
+        const stored = await storage.get(OWN_COPY_KEY);
+        if (JSON.stringify(ownCopyTheme(stored[OWN_COPY_KEY])) === JSON.stringify(next)) return;
+        if (next) await storage.set({[OWN_COPY_KEY]: next});
+        else await storage.remove(OWN_COPY_KEY);
+    }
+
+    async function rememberOwnCopy(page) {
+        const theme = ownCopyTheme(page);
+        if (theme || page.own === null) await write('ownCopy', theme);
     }
 
     async function saveLocal(partial) {
@@ -174,6 +217,9 @@ const Settings = (function () {
     return {
         initializeBackground,
         STORAGE_KEY,
+        OWN_COPY_KEY,
+        COPY_ROLES,
+        rememberOwnCopy,
         FALLBACK_SESSION_KEY,
         FALLBACK_TTL_MS,
         getDefaults,
