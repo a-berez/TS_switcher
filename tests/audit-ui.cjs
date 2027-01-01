@@ -9,6 +9,7 @@ class Element {
     this.style={setProperty(){}}; this.selectedOptions=[];
   }
   set innerHTML(v) {this.children=[];}
+  setAttribute(name,value) {this[name]=value;}
   appendChild(c) {this.children.push(c);return c;}
   addEventListener(n,f) {this.events[n]=f;}
 }
@@ -59,7 +60,11 @@ function environment(files=[],shared) {
 (async()=>{
   let positiveChecks=0;
   const check=(actual,expected)=>{assert.deepEqual(actual,expected);positiveChecks++;};
-  const e=environment(), sites=e.run('Sites'), hosts=Array.from(sites.ALL_HOSTS);
+  const e=environment(), sites=e.run('Sites'), hosts=[...sites.TS_HOSTS,...sites.RATING_HOSTS];
+  const ratings=sites.COMPARISON_HOST, vs=sites.BATTLE;
+  check(sites.isSupportedHost(ratings),true);
+  check(sites.isRatingHost(ratings),true);
+  check(sites.isSupportedHost(vs),false);
   const paths=[
     ['/players/42','/players/42','/players/42','/players/42','/b/player/42/','/player/42','/player/42','/players/42','/players/42/','/players/42/','/players/42/'],
     ['/teams/42','/teams/42','/teams/42','/teams/42','/b/team/42/','/teams/42','/team/42','/teams/42','/teams/42/','/teams/42/','/teams/42/'],
@@ -69,6 +74,26 @@ function environment(files=[],shared) {
     check(sites.hasExactPath(p[a],hosts[a],hosts[b]),true);
     check(sites.convertPath(p[a],hosts[a],hosts[b]),p[b]+((a===4 || a>=8) && b<4 && p[a]!=='/b/' && p[a]!=='/' ? '/' : ''));
   }
+  for(const [i,kind] of ['player','team'].entries()) for(const [j,host] of hosts.entries()) {
+    for (const [action,route] of [[ratings,'/'],[vs,'/vs']]) {
+      const input=paths[i][j]+'/stats?year=2026#rank',target=route+'?'+kind+'=42';
+      check(sites.hasExactPath(input,host,action),true);
+      check(sites.buildUrl(action,sites.convertPath(input,host,action)),'https://'+ratings+target);
+      check(sites.hasExactPath(target,ratings,host),true);
+      check(sites.convertPath(target+'&x=1#rank',ratings,host),paths[i][j]);
+      check(sites.convertPath(target,ratings,action),target);
+      check(sites.hasExactPath(paths[2][j],host,action),false);
+    }
+  }
+  for (const path of ['/?team=','/?player=13x','/?player=42&team=12','/?team=42&team=42','/?player=12345678','/?foo=1','/other?team=42','/vs?team=1,2','/vs?player=1%2C2']) {
+    for(const host of hosts) check(sites.hasExactPath(path,ratings,host),false);
+  }
+  check(sites.hasExactPath('/teams/12345678',hosts[0],ratings),false);
+  check(sites.hasExactPath('/',hosts[0],ratings),true);
+  check(sites.hasExactPath('/',hosts[0],vs),false);
+  check(sites.convertPath('/',ratings,hosts[4]),'/b/');
+  check(sites.convertPath('/vs?player=42',ratings,ratings),'/?player=42');
+  check(sites.convertPath('/?team=42',ratings,vs),'/vs?team=42');
   // Modern TS tournament route, including trailing slash and subpages.
   const tournamentTargets=['/b/tournament/13362/','/tournament/13362','/tournament/13362','/tournaments/13362','/tournaments/13362/','/tournaments/13362/','/tournaments/13362/'];
   for(const host of sites.TS_HOSTS)for(const input of ['/tournaments/13362','/tournaments/13362/','/tournaments/13362/results?round=2#team','/tournament/13362?round=2#team']){
@@ -110,6 +135,7 @@ function environment(files=[],shared) {
   for(const file of ['manifest.json','manifest-firefox.json']) {
     const manifest=JSON.parse(fs.readFileSync(path.join(__dirname,'../src',file),'utf8'));
     const permissions=manifest.host_permissions||manifest.permissions;
+    check(permissions.includes('https://'+ratings+'/*'),false);
     for(const host of hosts) {
       check(permissions.includes(`https://${host}/*`),true);
       check(manifest.content_scripts.some(script=>script.matches.includes(`https://${host}/*`)),true);
@@ -139,8 +165,34 @@ function environment(files=[],shared) {
   check(await e.run('Settings.getFallbackForTab(1)'),null);
   check(e.data.loadFallbacks['1'],undefined);
   const popup=environment(['popup.js']);
+  const switches=()=>popup.getElement('switch-comparison').children;
+  const copies=()=>popup.getElement('copy-comparison').children;
+  await popup.run('refreshPopup()');
+  check(switches().map(b=>b.title),['https://'+ratings+'/?team=42','https://'+ratings+'/vs?team=42']);
+  check(copies().map(b=>b.title),switches().map(b=>b.title));
+  await popup.run('copyUrlForHost(Sites.BATTLE)');
+  check(popup.written.pop(),'https://'+ratings+'/vs?team=42');
+  await popup.run('navigateToHost(Sites.COMPARISON_HOST)');
+  check(popup.navigations.pop().url,'https://'+ratings+'/?team=42');
+  await popup.run('Settings.save({visibleSwitchHosts:{[Sites.BATTLE]:false},visibleCopyHosts:{[Sites.COMPARISON_HOST]:false}})');
+  await popup.run('refreshPopup()');
+  check(switches().map(b=>b.title),['https://'+ratings+'/?team=42']);
+  check(copies().map(b=>b.title),['https://'+ratings+'/vs?team=42']);
+  await popup.run('Settings.save({visibleSwitchHosts:{[Sites.BATTLE]:true},visibleCopyHosts:{[Sites.COMPARISON_HOST]:true}})');
+  popup.state.tabUrl='https://'+ratings+'/?player=42';
+  await popup.run('refreshPopup()');
+  check(switches().map(b=>b.title),['https://'+ratings+'/vs?player=42']);
+  check(popup.getElement('copy-ts-row').children[0].title,'https://rating.chgk.info/players/42');
+  popup.state.tabUrl='https://'+ratings+'/vs?team=42,43';
+  await popup.run('refreshPopup()');
+  check(switches().length,0);
+  check(copies().map(b=>b.title),[popup.state.tabUrl]);
+  check(copies()[0].textContent,'Битва');
+  check(popup.getElement('switch-ts-buttons').children.length,0);
+  check(popup.getElement('copy-rating-row').children.length,0);
   popup.state.tabUrl='https://rating.chgk.info/tournaments/13362';
   await popup.run('refreshPopup()');
+  check(switches().length+copies().length,0);
   check(popup.getElement('switch-rating-buttons').children.length,7);
   check(popup.getElement('copy-rating-row').children.length,7);
   await popup.run('copyUrlForHost("a2.pecheny.me")');

@@ -51,7 +51,7 @@ const Settings = (function () {
 
     function defaultHostMap(value) {
         const map = {};
-        Sites.ALL_HOSTS.forEach(function (host) {
+        Sites.ALL_TARGETS.forEach(function (host) {
             map[host] = value;
         });
         return map;

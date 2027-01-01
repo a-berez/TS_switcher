@@ -149,6 +149,10 @@ async function rdp(port){
    await navigate('https://'+host+'/');await client.evaluateAsync(popupActor,'refreshPopup()');
    check('rating manual mode on '+host,await themeState(['rating','dark','normal']),['rating','dark','normal']);
   }
+  await navigate('https://chgk-ratings.vercel.app/?player=28751');
+  await client.evaluateAsync(popupActor,'refreshPopup()');
+  check('summary to player',await client.evaluate(popupActor,'document.querySelector("#copy-ts-row button")?.title'),'https://rating.chgk.info/players/28751');
+  check('summary to battle',await client.evaluate(popupActor,'document.querySelector("#switch-comparison button")?.title'),'https://chgk-ratings.vercel.app/vs?player=28751');
   await options('(async()=>{const el=document.getElementById("opt-preferred-a2");el.value="a2.pecheny.kz";await saveFromForm({target:el});})()');
   check('options saves A2 preference',await run('(await Settings.load()).preferredA2Host'),'a2.pecheny.kz');
   await navigate('https://rating.pecheny.me/login?ts_switcher_direct=1');

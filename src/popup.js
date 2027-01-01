@@ -154,14 +154,15 @@ function applyBodyTheme() {
 function updateStatus() {
     const statusElement = document.getElementById('current-site');
     const indicator = document.querySelector('.status-indicator');
-    const meta = Sites.HOST_META[currentHost];
-    const config = meta || { name: 'Неизвестный сайт', color: '#f44336' };
-    statusElement.textContent = config.name;
+    const target = Sites.currentTarget(currentPath, currentHost);
+    const config = Sites.HOST_META[target] || { name: 'Неизвестный сайт', color: '#f44336' };
+    statusElement.textContent = currentHost === Sites.COMPARISON_HOST
+        ? (target === Sites.BATTLE ? 'Битва' : config.name) + ' (' + currentHost + ')' : config.name;
     indicator.style.background = config.color;
 }
 
 function visibilityKey(map) {
-    return Sites.ALL_HOSTS.map(function (host) {
+    return Sites.ALL_TARGETS.map(function (host) {
         return host + ':' + (map[host] === false ? '0' : '1');
     }).join('|');
 }
@@ -249,8 +250,10 @@ function renderSwitchButtons() {
     const ratingSection = document.getElementById('switch-rating-section');
     const tsContainer = document.getElementById('switch-ts-buttons');
     const ratingContainer = document.getElementById('switch-rating-buttons');
+    const comparison = document.getElementById('switch-comparison');
     tsContainer.innerHTML = '';
     ratingContainer.innerHTML = '';
+    comparison.innerHTML = '';
 
     if (!Sites.isSupportedHost(currentHost)) {
         tsSection.classList.add('hidden');
@@ -258,30 +261,21 @@ function renderSwitchButtons() {
         return;
     }
 
-    let tsCount = 0;
-    let ratingCount = 0;
     let a2Count = 0;
-
-    Sites.TS_HOSTS.forEach(function (host) {
-        if (host === currentHost) return;
-        if (settings.visibleSwitchHosts[host] === false) return;
-        if (!Sites.hasExactPath(currentPath, currentHost, host)) return;
-        tsContainer.appendChild(createSwitchButton(host, false));
-        tsCount++;
+    const current = Sites.currentTarget(currentPath, currentHost);
+    Sites.ALL_TARGETS.forEach(function (target) {
+        if (target === current || settings.visibleSwitchHosts[target] === false) return;
+        if (!Sites.hasExactPath(currentPath, currentHost, target)) return;
+        const ts = Sites.isTsHost(target);
+        const row = ts ? tsContainer : Sites.COMPARISON_TARGETS.includes(target) ? comparison : ratingContainer;
+        row.appendChild(createSwitchButton(target, !ts));
+        if (Sites.isA2Host(target)) a2Count++;
     });
 
-    Sites.RATING_HOSTS.forEach(function (host) {
-        if (host === currentHost) return;
-        if (settings.visibleSwitchHosts[host] === false) return;
-        if (!Sites.hasExactPath(currentPath, currentHost, host)) return;
-        ratingContainer.appendChild(createSwitchButton(host, true));
-        ratingCount++;
-        if (Sites.isA2Host(host)) a2Count++;
-    });
-
-    ratingContainer.style.setProperty('--a2-switch-cols', String(Math.max(a2Count, 1)));
-    tsSection.classList.toggle('hidden', tsCount === 0);
-    ratingSection.classList.toggle('hidden', ratingCount === 0);
+    ratingContainer.style.setProperty('--a2-span', String(6 / Math.max(a2Count, 1)));
+    comparison.classList.toggle('hidden', comparison.children.length === 0);
+    tsSection.classList.toggle('hidden', tsContainer.children.length === 0);
+    ratingSection.classList.toggle('hidden', ratingContainer.children.length + comparison.children.length === 0);
 }
 
 function createSwitchButton(host, isRating) {
@@ -290,10 +284,16 @@ function createSwitchButton(host, isRating) {
     btn.className = 'switch-btn' + (isRating ? ' rating-btn' : '') + (Sites.isA2Host(host) ? ' a2-switch-btn' : '');
     const icon = document.createElement('span');
     icon.className = 'btn-icon';
-    icon.textContent = isRating ? '⭐' : (host === Sites.TS_HOSTS[0] ? '🏠' : '📡');
+    const compare = Sites.COMPARISON_TARGETS.includes(host);
+    if (compare) {
+        const path = host === Sites.BATTLE ? 'M3 7h17l-4-4M21 17H4l4 4' : 'M4 20V4m0 16h17M9 15v-4m5 4V5m5 10V8';
+        icon.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
+    } else {
+        icon.textContent = isRating ? '⭐' : (host === Sites.TS_HOSTS[0] ? '🏠' : '📡');
+    }
     const text = document.createElement('span');
     text.className = 'btn-text';
-    text.textContent = Sites.isA2Host(host) ? Sites.HOST_META[host].short : host;
+    text.textContent = compare || Sites.isA2Host(host) ? Sites.HOST_META[host].short : host;
     btn.appendChild(icon);
     btn.appendChild(text);
     const targetPath = Sites.convertPath(currentPath, currentHost, host);
@@ -341,8 +341,10 @@ function renderCopyButtons() {
     const section = document.getElementById('copy-section');
     const tsRow = document.getElementById('copy-ts-row');
     const ratingRow = document.getElementById('copy-rating-row');
+    const comparison = document.getElementById('copy-comparison');
     tsRow.innerHTML = '';
     ratingRow.innerHTML = '';
+    comparison.innerHTML = '';
 
     if (!Sites.isSupportedHost(currentHost)) {
         section.classList.add('hidden');
@@ -353,8 +355,9 @@ function renderCopyButtons() {
 
     const tsCount = fillCopyRow(tsRow, Sites.TS_HOSTS, false);
     const ratingCount = fillCopyRow(ratingRow, Sites.RATING_HOSTS, true);
+    const comparisonCount = fillCopyRow(comparison, Sites.COMPARISON_TARGETS, true);
 
-    section.classList.toggle('hidden', tsCount + ratingCount === 0);
+    section.classList.toggle('hidden', tsCount + ratingCount + comparisonCount === 0);
 }
 
 function fillCopyRow(row, hosts, isRating) {
@@ -369,7 +372,8 @@ function fillCopyRow(row, hosts, isRating) {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'copy-btn copy-btn-secondary' + (isRating ? ' copy-btn-rating' : ' copy-btn-ts');
-        btn.textContent = Sites.HOST_META[host].short;
+        btn.textContent = host === Sites.BATTLE && Sites.currentTarget(currentPath, currentHost) === Sites.BATTLE
+            ? 'Битва' : Sites.HOST_META[host].short;
         btn.title = url;
         btn.addEventListener('click', function () {
             copyUrlForHost(host);

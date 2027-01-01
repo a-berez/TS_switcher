@@ -47,13 +47,17 @@ const root=path.resolve(__dirname,'..');
   assert.deepEqual(await palette(popup),await palette(reference,family,scheme,contrast));checks++;
   assert.equal(await popup.evaluate(()=>window.originalButton===document.querySelector('.switch-btn')),true);checks++;
   // Verify actual normal text/background pairs, not just data attributes.
-  const pairs=await popup.evaluate(()=>['.header','#current-site','.toolbar-label','h3','.switch-btn','.copy-btn-ts','.copy-btn-rating','.toolbar-select'].map(sel=>{
+  const pairs=await popup.evaluate(()=>['.header','#current-site','.toolbar-label','h3','.switch-btn','.copy-btn-ts','.copy-btn-rating','.toolbar-select','#switch-comparison button','#copy-comparison button'].map(sel=>{
    const el=document.querySelector(sel),style=getComputedStyle(el);let parent=el,bg=style.backgroundColor;
    while(bg==='rgba(0, 0, 0, 0)'&&parent.parentElement){parent=parent.parentElement;bg=getComputedStyle(parent).backgroundColor;}
    return {sel,fg:style.color,bg};
   }));
+  for(const pair of pairs.filter(p=>p.sel.includes('comparison'))){
+   assert.equal(pair.bg==='rgb(255, 255, 255)',scheme==='light',family+' '+pair.sel);checks++;
+  }
   const lum=color=>{const rgb=color.match(/[\d.]+/g).slice(0,3).map(Number).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;});return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722;};
   for(const pair of pairs){const a=lum(pair.fg),b=lum(pair.bg),ratio=(Math.max(a,b)+.05)/(Math.min(a,b)+.05);assert.ok(ratio>=4.5,`${family}/${scheme} ${pair.sel}: ${ratio}`);checks++;}
+  assert.equal(await popup.evaluate(()=>document.querySelector('.container').offsetHeight<=600&&[...document.querySelectorAll('.controls button,.copy-row button')].every(b=>b.scrollWidth<=b.clientWidth&&b.scrollHeight<=b.clientHeight)),true);checks++;
   await screenshot(family+' '+scheme+' '+contrast);
  }
  const custom={page:'#233345',paper:'#172839',ink:'#fefefe',muted:'#bdbdbd',link:'#84ccff',good:'#00ff00',bad:'#ff6666',warn:'#ffcc44'};
@@ -61,6 +65,7 @@ const root=path.resolve(__dirname,'..');
  await source.evaluate(own=>{document.documentElement.classList.add('facelift');document.documentElement.dataset.ownTheme=JSON.stringify(own);},own);
  const ownBg=(p,rgb)=>p.waitForFunction(rgb=>getComputedStyle(document.body).backgroundColor===rgb,rgb);
  await ownBg(popup,'rgb(35, 51, 69)');
+ assert.equal(await popup.locator('#switch-comparison button').first().evaluate(b=>getComputedStyle(b).backgroundColor),'rgb(23, 40, 57)');checks++;
  await source.evaluate(()=>{
   const style=document.createElement('style');style.id='fl-theme';
   style.textContent=':root:root:root:root[data-bs-theme="dark"]{--bg-page:#233345;--bg-strong:#445566;--text:url(https://example.org)}'+
@@ -78,8 +83,8 @@ const root=path.resolve(__dirname,'..');
  assert.equal(await popup.evaluate(()=>document.documentElement.style.getPropertyValue('--text')),'');checks++;
  // A fresh popup on a rating site uses the saved TS colors only for copy buttons.
  await popup.waitForFunction(()=>settings.ownCopy?.own.dark.normal['bg-strong']==='#445566');
- const ratingTab=await c.newPage();await ratingTab.goto('https://chgk.quest/team/42');
- await ratingTab.bringToFront();await popup.reload();
+ const comparison=await c.newPage();await comparison.goto('https://chgk-ratings.vercel.app/?team=42');
+ await comparison.bringToFront();await popup.reload();
  await state('rating','rating','light');
  await popup.waitForFunction(()=>!refreshInFlight&&document.querySelector('.copy-btn-ts'));
  const copyBg=()=>popup.locator('.copy-btn-ts').first().evaluate(b=>getComputedStyle(b).backgroundColor);
@@ -91,7 +96,7 @@ const root=path.resolve(__dirname,'..');
  await save({tsTheme:'classic',tsColorScheme:'light',tsContrast:'auto'});
  assert.equal(await copyBg(),'rgb(193, 178, 131)');checks++;
  await save({tsTheme:'auto'});assert.equal(await copyBg(),'rgb(221, 221, 221)');checks++;
- await source.bringToFront();await ratingTab.close();
+ await source.bringToFront();await comparison.close();
  await source.evaluate(own=>document.documentElement.dataset.ownTheme=JSON.stringify(own),own);
  await ownBg(popup,'rgb(250, 250, 250)');
  await save({tsTheme:'oldschool',tsColorScheme:'light',tsContrast:'more'});await state('ts','oldschool','light','more');assert.equal(await popup.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(246, 248, 250)');checks++;await screenshot('Контраст — светлый');

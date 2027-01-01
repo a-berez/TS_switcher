@@ -68,7 +68,7 @@ function buildPreferredSelect(id, hosts) {
 function buildHostsTable(settings) {
     const tbody = document.getElementById('hosts-tbody');
     tbody.innerHTML = '';
-    Sites.ALL_HOSTS.forEach(function (host) {
+    Sites.ALL_TARGETS.forEach(function (host) {
         const tr = document.createElement('tr');
         const nameTd = document.createElement('td');
         nameTd.textContent = Sites.HOST_META[host].name;
@@ -77,6 +77,7 @@ function buildHostsTable(settings) {
         const swTd = document.createElement('td');
         const swCb = document.createElement('input');
         swCb.type = 'checkbox';
+        swCb.setAttribute('aria-label', 'Переключение — ' + nameTd.textContent);
         swCb.dataset.host = host;
         swCb.dataset.kind = 'switch';
         swCb.checked = settings.visibleSwitchHosts[host] !== false;
@@ -87,6 +88,7 @@ function buildHostsTable(settings) {
         const cpTd = document.createElement('td');
         const cpCb = document.createElement('input');
         cpCb.type = 'checkbox';
+        cpCb.setAttribute('aria-label', 'Копирование — ' + nameTd.textContent);
         cpCb.dataset.host = host;
         cpCb.dataset.kind = 'copy';
         cpCb.checked = settings.visibleCopyHosts[host] !== false;

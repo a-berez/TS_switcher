@@ -19,7 +19,12 @@ const Sites = (function () {
         ...A2_HOSTS
     ];
 
-    const ALL_HOSTS = TS_HOSTS.concat(RATING_HOSTS);
+    const COMPARISON_HOST = 'chgk-ratings.vercel.app';
+    // Both actions share a host, but have independent visibility settings.
+    const BATTLE = COMPARISON_HOST + '/vs';
+    const COMPARISON_TARGETS = [COMPARISON_HOST, BATTLE];
+    const ALL_HOSTS = TS_HOSTS.concat(RATING_HOSTS, COMPARISON_HOST);
+    const ALL_TARGETS = ALL_HOSTS.concat(BATTLE);
 
     const HOST_META = {
         'rating.chgk.info': { name: 'Основной сайт (rating.chgk.info)', short: 'info', color: '#4caf50', family: 'ts' },
@@ -32,7 +37,9 @@ const Sites = (function () {
         'elo-chgk.uk': { name: 'Рейтинг (elo-chgk.uk)', short: 'elo', color: '#2196f3', family: 'rating' },
         'a2.pecheny.kz': { name: 'Рейтинг (a2.pecheny.kz)', short: 'a2.kz', color: '#2196f3', family: 'rating' },
         'a2.pecheny.ru': { name: 'Рейтинг (a2.pecheny.ru)', short: 'a2.ru', color: '#2196f3', family: 'rating' },
-        'a2.pecheny.me': { name: 'Рейтинг (a2.pecheny.me)', short: 'a2.me', color: '#2196f3', family: 'rating' }
+        'a2.pecheny.me': { name: 'Рейтинг (a2.pecheny.me)', short: 'a2.me', color: '#2196f3', family: 'rating' },
+        [COMPARISON_HOST]: { name: 'Все рейтинги', short: 'Все рейтинги', color: '#2196f3' },
+        [BATTLE]: { name: 'Сравнить с…', short: 'Сравнить с…', color: '#2196f3' }
     };
 
     const PAGE_TYPES = { PLAYER: 'player', TOURNAMENT: 'tournament', TEAM: 'team' };
@@ -57,7 +64,7 @@ const Sites = (function () {
     }
 
     function isRatingHost(host) {
-        return RATING_HOSTS.indexOf(host) >= 0;
+        return host === COMPARISON_HOST || RATING_HOSTS.includes(host);
     }
 
     function isSupportedHost(host) {
@@ -65,7 +72,8 @@ const Sites = (function () {
     }
 
     function isHomePage(path, host) {
-        const { pathname } = splitPath(path);
+        const { pathname, suffix } = splitPath(path);
+        if (host === COMPARISON_HOST) return pathname === '/' && !suffix.startsWith('?');
         if (host === 'rating.chgk.gg') {
             return pathname === '/' || pathname === '/b/' || pathname === '/b';
         }
@@ -76,8 +84,29 @@ const Sites = (function () {
         return host === 'rating.chgk.gg' ? '/b/' : '/';
     }
 
+    function currentTarget(path, host) {
+        return host === COMPARISON_HOST && /^\/vs\/?$/.test(splitPath(path).pathname) ? BATTLE : host;
+    }
+
+    function comparisonInfo(path) {
+        const { pathname, suffix } = splitPath(path);
+        if (!/^\/(?:vs\/?)?$/.test(pathname)) return null;
+        const params = new URLSearchParams(suffix.split('#')[0]);
+        const entries = [...params].filter(([key]) => key === 'player' || key === 'team');
+        if (entries.length !== 1) return null;
+        const [type, id] = entries[0];
+        if (/^\d{1,7}$/.test(id)) return { type, id, tail: '' };
+        // A completed battle can be shared, but has no single matching entity.
+        if (pathname !== '/' && /^\d{1,7},\d{1,7}$/.test(id)) return { pair: true };
+        return null;
+    }
+
     /** @returns {{ type: string, id: string, tail: string } | null} */
     function getPageInfo(path, host) {
+        if (host === COMPARISON_HOST) {
+            const info = comparisonInfo(path);
+            return info && !info.pair ? info : null;
+        }
         const { pathname } = splitPath(path);
 
         if (isTsHost(host)) {
@@ -129,6 +158,13 @@ const Sites = (function () {
 
     /** Exact mapping for switch/copy: home, player/tournament/team, or TS↔TS / A2↔A2 (shared path). */
     function hasExactPath(path, fromHost, toHost) {
+        if (COMPARISON_TARGETS.includes(toHost)) {
+            if (isHomePage(path, fromHost)) return toHost === COMPARISON_HOST;
+            const info = fromHost === COMPARISON_HOST ? comparisonInfo(path) : getPageInfo(path, fromHost);
+            if (!info) return false;
+            if (info.pair) return toHost === BATTLE;
+            return info.type !== PAGE_TYPES.TOURNAMENT && /^\d{1,7}$/.test(info.id);
+        }
         if (fromHost === toHost) return true;
         if (isHomePage(path, fromHost)) return true;
         if (getPageInfo(path, fromHost) !== null) return true;
@@ -137,6 +173,10 @@ const Sites = (function () {
 
     function buildPathForPage(info, host) {
         const { type, id } = info;
+
+        if (COMPARISON_TARGETS.includes(host)) {
+            return `${host === BATTLE ? '/vs' : '/'}?${type}=${id}`;
+        }
 
         if (isTsHost(host)) {
             const seg = type === PAGE_TYPES.TEAM ? 'teams'
@@ -173,6 +213,7 @@ const Sites = (function () {
 
     /** Drop elo UI query (sort/dir); keep other params and hash. */
     function suffixForTarget(suffix, fromHost) {
+        if (fromHost === COMPARISON_HOST) return '';
         if (fromHost !== 'elo-chgk.uk' || !suffix) return suffix;
 
         const hashIdx = suffix.indexOf('#');
@@ -189,12 +230,12 @@ const Sites = (function () {
 
     function convertPath(path, fromHost, toHost) {
         // Mirrors within TS or A2 share the entire route, including subpages.
-        if (fromHost === toHost || (isTsHost(fromHost) && isTsHost(toHost))
+        if (currentTarget(path, fromHost) === toHost || (isTsHost(fromHost) && isTsHost(toHost))
             || (isA2Host(fromHost) && isA2Host(toHost))) return path;
 
         const { suffix } = splitPath(path);
         const fullSuffix = suffixForTarget(suffix, fromHost);
-        const toRating = isRatingHost(toHost);
+        const toRating = isRatingHost(toHost) || toHost === BATTLE;
 
         if (isHomePage(path, fromHost)) {
             return getDefaultHome(toHost) + (toRating ? '' : fullSuffix);
@@ -216,7 +257,7 @@ const Sites = (function () {
     }
 
     function buildUrl(host, path) {
-        return `https://${host}${path}`;
+        return `https://${host === BATTLE ? COMPARISON_HOST : host}${path}`;
     }
 
     return {
@@ -224,6 +265,11 @@ const Sites = (function () {
         A2_HOSTS,
         RATING_HOSTS,
         ALL_HOSTS,
+        ALL_TARGETS,
+        COMPARISON_HOST,
+        COMPARISON_TARGETS,
+        BATTLE,
+        currentTarget,
         HOST_META,
         PAGE_TYPES,
         isTsHost,
