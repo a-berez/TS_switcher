@@ -68,6 +68,16 @@ function check(name,pass,details){results.push({name,status:pass?'PASS':'FAIL',d
  await popup.locator('#switch-rating-buttons button').filter({hasText:'a2.me'}).click();await source.waitForURL('https://a2.pecheny.me/teams/49804/');
  check('TS team switches to A2 with the same ID',source.url()==='https://a2.pecheny.me/teams/49804/',source.url());
  await popup.evaluate(()=>refreshPopup());await popup.waitForFunction(()=>currentHost==='a2.pecheny.me'&&!refreshInFlight&&!refreshQueued);
+ const icons=await popup.locator('.controls button').evaluateAll(buttons=>{
+  const shapes=new Set();
+  for(const button of buttons){
+   const svg=button.querySelector('svg[aria-hidden="true"]');
+   if(!svg || !svg.getBBox().width || getComputedStyle(svg).stroke!==getComputedStyle(button).color) return null;
+   shapes.add(svg.innerHTML);
+  }
+  return shapes.size;
+ });
+ check('Switch buttons show five decorative icons in the label color',icons===5,icons);
  await popup.locator('#switch-ts-buttons button').first().click();await source.waitForURL('https://rating.chgk.info/teams/49804/');
  check('A2 switches back to the same TS team',source.url()==='https://rating.chgk.info/teams/49804/',source.url());
  await source.goto('https://a2.pecheny.me/releases/561/');await popup.evaluate(()=>refreshPopup());

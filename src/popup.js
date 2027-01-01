@@ -278,6 +278,17 @@ function renderSwitchButtons() {
     ratingSection.classList.toggle('hidden', ratingContainer.children.length + comparison.children.length === 0);
 }
 
+const SWITCH_ICONS = {
+    trophy: '<path d="M7 3h10v6a5 5 0 0 1-10 0ZM7 5H3v1a5 5 0 0 0 5 5m9-6h4v1a5 5 0 0 1-5 5m-4 3v4m-4 3h8m-7 0 1-3h4l1 3"/>',
+    mirror: '<ellipse cx="12" cy="9.5" rx="6.8" ry="7.9"/><path d="M12 17.5V21m-4 1h8"/>',
+    podium: '<path d="M3 19V10H9V5H15V13H21V19ZM9 10V19M15 13V19"/>',
+    tiles: `<rect x="3" y="3" width="7" height="7" rx="1.25"/>
+            <rect x="14" y="3" width="7" height="7" rx="1.25"/>
+            <rect x="3" y="14" width="7" height="7" rx="1.25"/>
+            <rect x="14" y="14" width="7" height="7" rx="1.25"/>`,
+    swords: '<path d="m14 8 5-5 2-.3-.3 3L15.5 11M9 14l-3.5 3.5M3 21l3-3m-3-3 6 6M16.5 17 3.4 5.5 3 3l2.5.4 12 13M15 21l6-6m-3 3 3 3"/>'
+};
+
 function createSwitchButton(host, isRating) {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -285,12 +296,14 @@ function createSwitchButton(host, isRating) {
     const icon = document.createElement('span');
     icon.className = 'btn-icon';
     const compare = Sites.COMPARISON_TARGETS.includes(host);
-    if (compare) {
-        const path = host === Sites.BATTLE ? 'M3 7h17l-4-4M21 17H4l4 4' : 'M4 20V4m0 16h17M9 15v-4m5 4V5m5 10V8';
-        icon.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
-    } else {
-        icon.textContent = isRating ? '⭐' : (host === Sites.TS_HOSTS[0] ? '🏠' : '📡');
+    let shape = SWITCH_ICONS.podium;
+    if (!isRating) {
+        shape = host === Sites.TS_HOSTS[0] ? SWITCH_ICONS.trophy : SWITCH_ICONS.mirror;
+    } else if (compare) {
+        shape = host === Sites.BATTLE ? SWITCH_ICONS.swords : SWITCH_ICONS.tiles;
     }
+    icon.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shape}</svg>`;
     const text = document.createElement('span');
     text.className = 'btn-text';
     text.textContent = compare || Sites.isA2Host(host) ? Sites.HOST_META[host].short : host;

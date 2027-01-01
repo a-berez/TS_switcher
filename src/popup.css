@@ -37,7 +37,7 @@ h3 { font-size: 11px; color: var(--text-muted); margin-bottom: 6px; text-transfo
     display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text);
 }
 .switch-btn:hover { background: var(--bg-surface-alt); border-color: var(--link); }
-.switch-btn .btn-icon { font-size: 14px; line-height: 16px; display: flex; }
+.switch-btn .btn-icon { display: flex; flex: none; }
 .switch-btn .btn-text { font-weight: 500; word-break: break-all; }
 .switch-btn.rating-btn { background: var(--info-bg); color: var(--info-text); border-color: var(--info-text); }
 .switch-btn.rating-btn:hover { background: var(--bg-surface-alt); border-color: var(--link); }
