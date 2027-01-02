@@ -130,7 +130,8 @@
 
 [Скачать релиз 1.2.0](https://github.com/a-berez/TS_switcher/releases/tag/v1.2.0).
 
-[Все релизы](CHANGELOG.md) · [Все релизы с техническими подробностями](full_changelog.md).
+- [Все релизы](CHANGELOG.md)
+- [Все релизы с техническими подробностями](full_changelog.md)
 
 ## Благодарности
 

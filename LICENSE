@@ -1,6 +1,6 @@
 MIT License
 
-Copyright (c) 2025-2026 Anton Berezanskiy
+Copyright (c) 2025-2027 Anton Berezanskiy
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -26,8 +26,9 @@ Scope and third-party materials
 ===============================
 
 The MIT license above applies to the original work of Anton Berezanskiy in
-TS_switcher. It does not relicense third-party materials. The font and
-palette materials are subject to the notices below. This distribution must not be described as exclusively MIT-licensed.
+TS_switcher. It does not relicense third-party materials. The font, palettes
+and form controls are subject to the notices below. This distribution must
+not be described as exclusively MIT-licensed.
 
 1. Noto Sans (SIL Open Font License 1.1)
 --------------------------------------
@@ -223,8 +224,8 @@ SOFTWARE.
 5. Tournament Site theme adaptations (permission for this project)
 -----------------------------------------------------------------
 
-Source: https://rating.chgk.info/build/app.d238e743.css
-Additional palette source: https://rating.chgk.info/build/facelift-next.7292dc4c.css
+Original CSS for the previous design: https://rating.chgk.info/build/app.d238e743.css
+Original CSS for the new design: https://rating.chgk.info/build/facelift-next.7292dc4c.css
 Repository snapshots: themes.css and themes-facelift.css.
 Bundled derivative: popup-themes.css.
 
@@ -237,7 +238,43 @@ license to the site's materials or represent that the administrators granted
 unrestricted sublicensing rights. Third-party palette notices above continue
 to apply to their respective materials.
 
-6. External development tools and services (not bundled)
+---
+
+6. Bootstrap form controls in the repository snapshots
+-----------------------------------------------------
+
+The inline SVGs in themes.css and themes-facelift.css match the Bootstrap
+form controls with colors adapted for the Tournament Site. The theme
+generator omits these SVGs from popup-themes.css and both extension packages.
+
+Reference: https://github.com/twbs/bootstrap/blob/v5.3.8/scss/_variables.scss
+License: https://github.com/twbs/bootstrap/blob/v5.3.8/LICENSE
+
+The MIT License (MIT)
+
+Copyright (c) 2011-2025 The Bootstrap Authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+---
+
+7. External development tools and services (not bundled)
 --------------------------------------------------------
 
 These tools are used externally and are not included in the extension ZIP:
@@ -257,7 +294,8 @@ These tools are used externally and are not included in the extension ZIP:
 - Playwright 1.63.0: Apache 2.0
   https://github.com/microsoft/playwright/blob/v1.63.0/LICENSE
 
-Python, Node.js and the browsers are external runtimes governed by their own
-licenses. Browser source-code licenses are distinct from the terms of AMO,
+Git, Bash, Python, Node.js and the browsers run under their own licenses.
+The Firefox test uses OpenSSL to create a temporary local TLS certificate.
+Browser source-code licenses are distinct from the terms of AMO,
 Chrome Web Store and other distribution services. Use of those tools and
 services does not relicense TS_switcher's original code.
