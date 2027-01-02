@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TS_switcher — Турнирный сайт и рейтинги ЧГК</title>
+  <meta name="description" content="Расширение для перехода между Турнирным сайтом, его зеркалами и сайтами рейтингов по спортивному ЧГК.">
+  <style>
+    :root { color-scheme: light dark; --ink: #1b293c; --link: #165cb5; --line: #d6dfeb; }
+    body { margin: 0 auto; max-width: 42rem; padding: clamp(1.25rem, 6vw, 4rem) 1.25rem;
+      font: 1.0625rem/1.6 system-ui, sans-serif; color: var(--ink); background: #fff; }
+    h1, h2 { line-height: 1.2; text-wrap: balance; hyphens: auto; overflow-wrap: anywhere; }
+    h1 { margin: 0 0 1rem; font-size: clamp(1.6rem, 5vw, 2.4rem); }
+    h2 { margin: 1.7em 0 .45em; font-size: 1.22rem; }
+    p { margin: 0 0 .8em; }
+    a { color: var(--link); text-underline-offset: .2em; }
+    a:hover { text-decoration-thickness: .14em; }
+    nav, footer { display: flex; flex-wrap: wrap; gap: .55rem 1.35rem; }
+    footer { margin-top: 2rem; padding-top: 1.1rem; border-top: 1px solid var(--line); font-size: .95rem; }
+    @media (prefers-color-scheme: dark) {
+      :root { --ink: #e0e8f4; --link: #91c6ff; --line: #374557; }
+      body { background: #141d29; }
+    }
+    h1 { color: var(--link); letter-spacing: -.035em; }
+    ul { padding-left: 1.3em; margin: .55em 0; }
+    li + li { margin-top: .35em; }
+    nav { margin-top: 1.4rem; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>TS_switcher</h1>
+    <p>Расширение для браузера помогает переходить между <a href="https://rating.chgk.info/">Турнирным сайтом</a>, его зеркалами и сайтами рейтингов по спортивному ЧГК.</p>
+    <p>Откройте страницу команды, нажмите на значок расширения и выберите рейтинг. В той же вкладке откроется страница этой команды. Так же можно переключаться между страницами игроков и турниров, если они есть на обоих сайтах.</p>
+    <nav aria-label="Установка">
+      <a href="https://chromewebstore.google.com/detail/tsswitcher/kbfllpfigjilnlfhkalpbjoigkfplblk">Установить из Chrome Web Store</a>
+      <a href="https://addons.mozilla.org/ru/firefox/addon/ts_switcher/">Установить для Firefox</a>
+    </nav>
+
+    <h2>Что ещё можно сделать</h2>
+    <ul>
+      <li>Скопировать ссылку на ту же страницу на другом сайте.</li>
+      <li>Посмотреть все рейтинги игрока или команды и сравнить их с рейтингами соперника.</li>
+      <li>Выбрать зеркало, на котором будут открываться ссылки на Турнирный сайт или рейтинг A2.</li>
+    </ul>
+
+    <h2>Зачем нужен доступ к Google</h2>
+    <p>Для работы расширения входить в Google не нужно. Издатель использует Google OAuth, чтобы автоматически загружать и публиковать новые версии TS_switcher в Chrome Web Store.</p>
+    <p>Разработчик — Антон Березанский. <a href="https://github.com/a-berez/TS_switcher">Исходный код и инструкция на GitHub</a>.</p>
+  </main>
+  <footer>
+    <a href="privacy.html">Политика конфиденциальности</a>
+    <a href="terms.html">Условия использования</a>
+    <a href="https://github.com/a-berez/TS_switcher/issues">Обратная связь</a>
+  </footer>
+</body>
+</html>

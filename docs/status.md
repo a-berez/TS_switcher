@@ -1,7 +1,13 @@
 # Status
 ## Now
 
-Версия `1.2.0` подготовлена локально. Оба манифеста и сборщик обновлены. В корне проекта собраны ZIP для Chromium и Firefox. Все 30 файлов каждого архива сверены с данными сборщика. Копии без номера версии побайтово совпадают с соответствующими архивами 1.2.0. Публикация не запускалась.
+Версия [1.2.0](https://github.com/a-berez/TS_switcher/releases/tag/v1.2.0) выпущена на GitHub из `45c704b` в `main` (тег `v1.2.0`). [Повторный запуск Actions](https://github.com/a-berez/TS_switcher/actions/runs/53192433424/job/164930921213) завершился успешно после принятия соглашения AMO и обновления `CWS_REFRESH_TOKEN`. Проверены описание из CHANGELOG, SHA256 всех четырёх ZIP и соответствие 30 файлов каждого архива релизному коммиту. Копии без номера версии побайтово совпадают с версионными архивами. Проверенные ZIP и описание выпуска лежат в `dist/publish-1.2.0-attempt2/`.
+
+[Firefox 1.2.0](https://addons.mozilla.org/ru/firefox/addon/ts_switcher/) опубликован. [AMO](https://addons.mozilla.org/api/v5/addons/addon/ts_switcher/) возвращает статус `public`. У подписанного XPI совпали SHA256 с данными AMO, 29 файлов с исходным ZIP и содержимое `manifest.json` после разбора JSON. Все три пункта описания выпуска на русском совпадают с CHANGELOG. [Валидатор AMO](https://addons.mozilla.org/en-US/developers/addon/ts_switcher/file/5513683/validation) выдал одно предупреждение о `innerHTML` в `src/popup.js:305`. Разметка иконки берётся из локальных SVG-констант.
+
+Версия 1.2.0 опубликована в [Chrome Web Store](https://chromewebstore.google.com/detail/tsswitcher/kbfllpfigjilnlfhkalpbjoigkfplblk). Витрина показывает 1.2.0, сервер обновлений Google выдаёт CRX 1.2.0 в том числе по запросу с версии 1.1.1. Из 30 файлов релизного ZIP 29 совпали побайтово. В `manifest.json` Google добавил только `update_url`. В CRX также есть служебный файл `_metadata/verified_contents.json`.
+
+Для публикации в Chrome используется OAuth-приложение TS_switcher в режиме In production. [Главная](https://aberez.ru/TS_switcher/), [политика конфиденциальности](https://aberez.ru/TS_switcher/privacy.html) и [условия использования](https://aberez.ru/TS_switcher/terms.html) размещены на `aberez.ru` из [site/](../site/). Для сохранения подтверждения домена в Search Console нужно оставить TXT-запись Google в DNS.
 
 Добавлен [сервис сравнения рейтингов](https://chgk-ratings.vercel.app). У «Всех рейтингов» и «Сравнить с…» отдельно настраиваются переход и копирование. Всего 12 хостов, разрешения сохранены. На живом сервисе проверены сводка и подстановка в «Битву» для команды 49804 и игрока 28751, открытие пары по ссылке.
 
@@ -49,7 +55,7 @@ LICENSE и src/LICENSE совпадают. По прямому указанию 
 
 ## Next
 
-При отправке `main` с последним коммитом `v1.2.0` workflow `tag-from-commit.yml` запустит выпуск на GitHub и отправку в магазины. Отдельно создавать или отправлять тег не требуется. Незавершённая проверка магазинов для 1.1.1 описана в [handoff.md](handoff.md).
+Публикация 1.2.0 завершена во всех каналах. Дополнительных действий по выпуску нет.
 
 ## Holes
 
